@@ -119,6 +119,7 @@ export const View = {
 results(quizSession) {
         const total = quizSession.questions.length;
         const percent = Math.round((quizSession.score / total) * 100);
+        const hasWrongAnswers = quizSession.history.some(entry => !entry.isCorrect);
 
         let resultsHtml = '';
 
@@ -180,6 +181,11 @@ results(quizSession) {
         <div class="results-summary">
             Poprawne: ${quizSession.score} / ${total}
         </div>
+
+        ${hasWrongAnswers ? `
+        <div class="action-row">
+            <button class="btn btn-orange" onclick="window.app.repeatWrong()">Powtórz tylko błędne</button>
+        </div>` : ''}
 
         <div class="result-filters">
             <button id="toggle-results-btn" class="btn btn-warning" onclick="window.app.toggleResultsView()">

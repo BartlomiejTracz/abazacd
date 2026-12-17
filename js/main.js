@@ -273,12 +273,31 @@ const Controller = {
         Controller.renderMath();
     },
 
+    renderResults: () => {
+        appContainer.innerHTML = `<button class="theme-toggle-btn" aria-label="Zmień motyw" title="Zmień motyw" onclick="window.app.toggleTheme()">${Controller.getThemeIcon()}</button>` + View.results(currentSession);
+        Controller.renderMath();
+        window.scrollTo(0, 0);
+    },
+
     restartQuiz: () => {
         if (!currentSession) return;
         currentSession.score = 0;
         currentSession.currentIndex = 0;
         currentSession.history = [];
         Controller.renderCurrentQuestion();
+    },
+
+    repeatWrong: () => {
+        if (!currentSession || currentSession.currentIndex < currentSession.questions.length) return;
+
+        const wrongQuestions = currentSession.history
+            .filter(entry => !entry.isCorrect)
+            .map(entry => entry.question);
+        if (wrongQuestions.length === 0) return;
+
+        currentSession = new QuizSession(currentSession.subjectId, wrongQuestions, 'all');
+        Controller.renderCurrentQuestion();
+        window.scrollTo(0, 0);
     },
 
     toggleSelection: (index) => {
@@ -370,8 +389,7 @@ handleAnswer: () => {
             if (currentSession.next()) {
                 Controller.renderCurrentQuestion();
             } else {
-                appContainer.innerHTML = `<button class="theme-toggle-btn" aria-label="Zmień motyw" title="Zmień motyw" onclick="window.app.toggleTheme()">${Controller.getThemeIcon()}</button>` + View.results(currentSession);
-                Controller.renderMath();
+                Controller.renderResults();
             }
         } else {
             // TRYB NAUKI: Kolory i opóźnienie
@@ -393,8 +411,7 @@ handleAnswer: () => {
                 if (currentSession.next()) {
                     Controller.renderCurrentQuestion();
                 } else {
-                    appContainer.innerHTML = `<button class="theme-toggle-btn" aria-label="Zmień motyw" title="Zmień motyw" onclick="window.app.toggleTheme()">${Controller.getThemeIcon()}</button>` + View.results(currentSession);
-                    Controller.renderMath();
+                    Controller.renderResults();
                 }
             }, 2000);
         }
