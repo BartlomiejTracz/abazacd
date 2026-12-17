@@ -60,15 +60,14 @@ export class QuizSession {
 
     getCurrentQuestion() { return this.questions[this.currentIndex]; }
 
-    submitAnswer(selectedIndices, isGuessed = false) { 
+    submitAnswer(selectedIndices, isGuessed = false, timeMs = 0) {
         const q = this.getCurrentQuestion();
         const isCorrect = selectedIndices.length === q.correct.length && 
                           selectedIndices.every(idx => q.correct.includes(idx));
 
         if (isCorrect) this.score++;
         
-        // ZWRÓĆ UWAGĘ NA KOŃCÓWKĘ TEJ LINIJKI:
-        this.history.push({ question: q, userSelected: selectedIndices, isCorrect: isCorrect, isGuessed: isGuessed }); 
+        this.history.push({ question: q, userSelected: selectedIndices, isCorrect, isGuessed, timeMs });
         
         return isCorrect;
     }

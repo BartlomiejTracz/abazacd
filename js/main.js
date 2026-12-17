@@ -4,6 +4,7 @@ import { View } from './view.js';
 
 const appContainer = document.getElementById('app');
 let currentSession = null; 
+let questionStartedAt = 0;
 let editingIndex = null; // ZMIENNA POMOCNICZA DO EDYCJI
 
 let draftSubject = {
@@ -271,6 +272,7 @@ const Controller = {
     renderCurrentQuestion: () => {
         appContainer.innerHTML = View.question(currentSession);
         Controller.renderMath();
+        questionStartedAt = performance.now();
     },
 
     renderResults: () => {
@@ -300,18 +302,9 @@ const Controller = {
         window.scrollTo(0, 0);
     },
 
-    toggleSelection: (index) => {
-        const checkbox = document.getElementById(`ans-${index}`);
-        if (!checkbox) return;
-
-        checkbox.checked = !checkbox.checked;
-        checkbox.parentElement.classList.toggle('selected', checkbox.checked);
-
-        const anySelected = document.querySelectorAll('.quiz-check:checked').length > 0;
-        const submitBtn = document.getElementById('submit-answer-btn');
-        if (submitBtn) {
-            submitBtn.disabled = !anySelected;
-        }
+    updateAnswerSelection: () => {
+        document.getElementById('submit-answer-btn').disabled =
+            !document.querySelector('.quiz-check:checked');
     },
 
     // NOWA FUNKCJA DO OBSŁUGI PRZYCISKU WYNIKÓW
@@ -359,62 +352,58 @@ const Controller = {
         }
     },
 
-handleAnswer: () => {
+    handleAnswer: () => {
         const submitBtn = document.getElementById('submit-answer-btn');
         if (!submitBtn || submitBtn.disabled) return;
 
-        const selected = Array.from(document.querySelectorAll('.quiz-check'))
-            .map((ch, i) => ch.checked ? i : null)
-            .filter(v => v !== null);
-
-        if (selected.length === 0) return;
-
-        submitBtn.disabled = true;
-
-        // ODCZYT ZE STRONY:
         const guessedCheck = document.getElementById('guessed-check');
-        const isGuessed = guessedCheck ? guessedCheck.checked : false;
-
-        // TUTAJ MUSI BYĆ DODANE ", isGuessed":
-        const isCorrect = currentSession.submitAnswer(selected, isGuessed);
-        const q = currentSession.getCurrentQuestion();
-
-        // Nie dodajemy do opanowanych, jeśli był to strzał:
-        if (isCorrect && !isGuessed) markAsMastered(currentSession.subjectId, q.id);
-
-        const isExamMode = typeof currentSession.mode === 'number';
-
-        if (isExamMode) {
-            // TRYB EGZAMINU: Szybkie przejście
+        const entry = currentSession.history[currentSession.currentIndex];
+        if (entry) {
+            entry.isGuessed = guessedCheck.checked;
+            if (entry.isCorrect && !entry.isGuessed) {
+                markAsMastered(currentSession.subjectId, entry.question.id);
+            }
             if (currentSession.next()) {
                 Controller.renderCurrentQuestion();
+                document.getElementById('question-title').focus();
+                window.scrollTo(0, 0);
             } else {
                 Controller.renderResults();
+                document.getElementById('results-title').focus();
             }
-        } else {
-            // TRYB NAUKI: Kolory i opóźnienie
-            submitBtn.style.opacity = "0.6";
-            submitBtn.textContent = "Czekaj..."; 
-
-            const rows = document.querySelectorAll('.answer-option');
-            rows.forEach((row, i) => {
-                const isRowCorrect = q.correct.includes(i);
-                const isRowSelected = selected.includes(i);
-                
-                if (isRowCorrect) row.classList.add('btn-correct');
-                else if (isRowSelected) row.classList.add('btn-wrong');
-                
-                row.style.pointerEvents = 'none';
-            });
-
-            setTimeout(() => {
-                if (currentSession.next()) {
-                    Controller.renderCurrentQuestion();
-                } else {
-                    Controller.renderResults();
-                }
-            }, 2000);
+            return;
         }
+
+        const answers = Array.from(document.querySelectorAll('.quiz-check'));
+        const selected = answers.filter(answer => answer.checked).map(answer => Number(answer.value));
+        if (selected.length === 0) return;
+
+        const timeMs = performance.now() - questionStartedAt;
+        const isCorrect = currentSession.submitAnswer(selected, guessedCheck.checked, timeMs);
+        const isExamMode = typeof currentSession.mode === 'number';
+        const question = currentSession.getCurrentQuestion();
+
+        answers.forEach((answer, index) => {
+            answer.disabled = true;
+            if (isExamMode) return;
+
+            const row = answer.parentElement;
+            const isCorrectChoice = question.correct.includes(index);
+            row.classList.toggle('btn-correct', isCorrectChoice);
+            row.classList.toggle('btn-wrong', answer.checked && !isCorrectChoice);
+            row.classList.toggle('answer-celebrate', isCorrect && isCorrectChoice);
+        });
+
+        if (!isExamMode) {
+            document.getElementById('quiz-points').textContent = `Punkty: ${currentSession.score}`;
+        }
+        document.getElementById('answer-feedback').textContent = isExamMode
+            ? 'Odpowiedź zapisana.'
+            : isCorrect ? 'Dobra odpowiedź!' : 'Błędna odpowiedź.';
+        submitBtn.textContent = currentSession.currentIndex + 1 < currentSession.questions.length
+            ? 'Następne pytanie'
+            : 'Zobacz wyniki';
+        guessedCheck.focus({ preventScroll: true });
     },
 };
 

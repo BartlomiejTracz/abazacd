@@ -10,6 +10,13 @@ function escapeHTML(str) {
         .replace(/'/g, "&#039;");
 }
 
+function formatDuration(timeMs) {
+    const tenths = Math.round(timeMs / 100);
+    const minutes = Math.floor(tenths / 600);
+    const seconds = (tenths % 600 / 10).toLocaleString('pl-PL');
+    return minutes > 0 ? `${minutes} min ${seconds} s` : `${seconds} s`;
+}
+
 export const View = {
     homeCard(subject) {
         const totalQ = subject.questions.length;
@@ -80,13 +87,13 @@ export const View = {
         const current = quizSession.currentIndex + 1;
         const total = quizSession.questions.length;
         const isExam = typeof quizSession.mode === 'number';
-        const scoreHtml = isExam ? '' : `<span>Punkty: ${quizSession.score}</span>`;
+        const scoreHtml = isExam ? '' : `<span id="quiz-points">Punkty: ${quizSession.score}</span>`;
 
         let answersHtml = q.answers.map((ans, idx) => `
-            <div class="answer-option" onclick="window.app.toggleSelection(${idx})">
-                <input type="checkbox" id="ans-${idx}" class="quiz-check" aria-label="${escapeHTML(ans)}">
+            <label class="answer-option">
+                <input type="checkbox" class="quiz-check" value="${idx}" onchange="window.app.updateAnswerSelection()">
                 <span class="answer-label">${escapeHTML(ans)}</span>
-            </div>
+            </label>
         `).join('');
 
         return `
@@ -100,11 +107,12 @@ export const View = {
         </div>
        <div class="stats-bar quiz-progress" role="progressbar" aria-label="Pozycja w zestawie pytań" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${current}"><div class="stats-fill" style="width:${current / total * 100}%; --progress-from:${(current - 1) / total * 100}%"></div></div>
         <div class="question-stage">
-        <div class="question-heading"><h1>${escapeHTML(q.text)}</h1></div>
+        <div class="question-heading"><h1 id="question-title" tabindex="-1">${escapeHTML(q.text)}</h1></div>
         <p class="answer-instruction">Odpowiedzi: ${q.answers.length} · zaznacz wszystkie poprawne</p>
         <div id="answers-container">${answersHtml}</div>
 
         <div class="quiz-actions">
+        <p id="answer-feedback" class="answer-feedback" role="status"></p>
         <div class="guess-option">
             <input type="checkbox" id="guessed-check" >
             <label for="guessed-check">Nie byłem pewny</label>
@@ -116,14 +124,18 @@ export const View = {
         `;
     },
 
-results(quizSession) {
+    results(quizSession) {
         const total = quizSession.questions.length;
         const percent = Math.round((quizSession.score / total) * 100);
         const hasWrongAnswers = quizSession.history.some(entry => !entry.isCorrect);
 
         let resultsHtml = '';
+        let totalTimeMs = 0;
+        let slowestIndex = 0;
 
-        quizSession.history.forEach(({ isCorrect, userSelected, question, isGuessed }, index) => {
+        quizSession.history.forEach(({ isCorrect, userSelected, question, isGuessed, timeMs }, index) => {
+            totalTimeMs += timeMs;
+            if (timeMs > quizSession.history[slowestIndex].timeMs) slowestIndex = index;
 
             const borderColor = isCorrect ? '#2ecc71' : '#dc3545';
             const resultClass = isCorrect ? 'result-correct-card' : 'result-wrong-card';
@@ -155,6 +167,7 @@ results(quizSession) {
             <div class="card ${resultClass} ${guessedClass}" style="--result-accent:${borderColor}">
                 <div class="result-icon" aria-hidden="true">${icon}</div>
                 <p class="result-question"><strong>${index + 1}. ${escapeHTML(question.text)}</strong> ${guessedBadge}</p>
+                <p class="result-time">Czas odpowiedzi: ${formatDuration(timeMs)}</p>
 
                 <div class="result-answer-group">
                     <p class="result-label">Twoje odpowiedzi:</p>
@@ -175,11 +188,14 @@ results(quizSession) {
             .show-only-guessed .card:not(.result-guessed-card) { display: none; }
         </style>`;
 
+        const slowest = quizSession.history[slowestIndex];
         return `
         ${styleBlock}
-        <h1 class="results-title">Wynik: ${percent}%</h1>
+        <h1 id="results-title" class="results-title" tabindex="-1">Wynik: ${percent}%</h1>
         <div class="results-summary">
-            Poprawne: ${quizSession.score} / ${total}
+            <p>Poprawne: ${quizSession.score} / ${total}</p>
+            <p>Czas rozwiązywania: <strong>${formatDuration(totalTimeMs)}</strong></p>
+            ${slowest ? `<p>Najwięcej czasu: <strong>pytanie ${slowestIndex + 1} (${formatDuration(slowest.timeMs)})</strong></p>` : ''}
         </div>
 
         ${hasWrongAnswers ? `
