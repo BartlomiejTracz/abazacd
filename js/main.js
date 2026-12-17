@@ -283,9 +283,7 @@ const Controller = {
 
     restartQuiz: () => {
         if (!currentSession) return;
-        currentSession.score = 0;
-        currentSession.currentIndex = 0;
-        currentSession.history = [];
+        currentSession.restart();
         Controller.renderCurrentQuestion();
     },
 

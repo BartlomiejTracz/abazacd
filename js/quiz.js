@@ -10,18 +10,13 @@ function shuffleArray(array) {
 export class QuizSession {
     constructor(subjectId, allQuestions, mode = 40, masteredIds = []) {
         this.subjectId = subjectId;
-        this.score = 0;
-        this.currentIndex = 0;
-        this.history = [];
-        this.mode = mode; // <--- ZMIANA: Zapisujemy tryb, aby rozróżnić Egzamin (number) od Nauki ('all')
+        this.mode = mode;
 
         // Usuwamy ewentualne duplikaty z bazy po ID
         const uniquePool = Array.from(new Map(allQuestions.map(q => [q.id, q])).values());
 
-        let selectedQuestions = [];
-        if (mode === 'all') {
-            selectedQuestions = [...uniquePool]; // W trybie nauki bierzemy wszystko bez losowania
-        } else {
+        let selectedQuestions = uniquePool;
+        if (mode !== 'all') {
             const count = typeof mode === 'number' ? mode : 40;
             
             // Logika unikania powtórek: dzielimy na nowe i opanowane
@@ -34,6 +29,14 @@ export class QuizSession {
         }
 
         this.questions = selectedQuestions.map(q => this._scrambleAnswers(q));
+        this.restart();
+    }
+
+    restart() {
+        this.score = 0;
+        this.currentIndex = 0;
+        this.history = [];
+        if (this.mode === 'all') this.questions = shuffleArray(this.questions);
     }
 
     _scrambleAnswers(originalQuestion) {

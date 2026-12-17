@@ -77,7 +77,7 @@ export const View = {
 
         <div class="card mode-section mode-learn">
             <h3>Tryb Nauki (Interaktywny)</h3>
-            <p>Przejdź przez całą bazę (${total} pytań) rozwiązując je po kolei.</p>
+            <p>Rozwiąż wszystkie pytania z bazy (${total}) w losowej kolejności.</p>
             <button class="btn btn-success" onclick="window.app.startQuiz('${subject.id}', 'all')">Ucz się wszystkiego</button>
         </div>`;
     },
